@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Client, LatLng } from '../types';
+import Cookies from 'js-cookie';
 
 type ConnectionStatus =
   | 'offline'
@@ -65,10 +66,6 @@ export const WebSocketProvider = ({ children, url }: Props) => {
     setStatus('offline');
   };
 
-  const connectToServer = (name: string, color: string, latLng: LatLng) => {
-    console.log({ name, color, latLng });
-  };
-
   const connect = useCallback(() => {
     const ws = new WebSocket(url);
 
@@ -94,6 +91,22 @@ export const WebSocketProvider = ({ children, url }: Props) => {
 
     return ws;
   }, [url]);
+
+  const connectToServer = (name: string, color: string, latLng: LatLng) => {
+    console.log({ name, color, latLng });
+    Cookies.set('name', name);
+    Cookies.set('color', color);
+    Cookies.set('coords', JSON.stringify(latLng));
+    connect();
+  };
+
+  const subscribeToMessages = (listener: SocketMessageListener) => {
+    messageListenersRef.add(listener);
+
+    return () => {
+      messageListenersRef.delete(listener);
+    };
+  };
 
   // useEffect(() => {
   //   const ws = connect();
@@ -139,7 +152,7 @@ export const WebSocketProvider = ({ children, url }: Props) => {
         connectToServer: connectToServer,
         disconnect: disconnect,
         socketId: socketId,
-        //TODO: subscribeToMessages: ???
+        subscribeToMessages: subscribeToMessages,
       }}
     >
       {children}
