@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -31,13 +32,21 @@ export type SocketResponse =
   | { type: 'CLIENT_MOVED'; payload: Client }
   | { type: 'CLIENT_LEFT'; payload: { clientId: string } };
 
+export type SocketMessageListener = (message: SocketResponse) => void;
+
 interface WebSocketContextState {
   status: ConnectionStatus;
+  socketId: string | null;
+  // Methods
+  connectToServer: (name: string, color: string, latLng: LatLng) => void;
+  disconnect: () => void;
   send: (message: SocketMessage) => void;
+  subscribeToMessages: (listener: SocketMessageListener) => () => void;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const WebSocketContext = createContext({} as WebSocketContextState);
+const messageListenersRef = new Set<SocketMessageListener>();
 
 interface Props {
   children: ReactNode;
@@ -46,18 +55,30 @@ interface Props {
 
 export const WebSocketProvider = ({ children, url }: Props) => {
   const [status, setStatus] = useState<ConnectionStatus>('offline');
-  const [socket, setSocket] = useState<WebSocket | null>(null);
+  const [socketId, setSocketId] = useState<string | null>(null);
+
+  const socket = useRef<WebSocket | null>(null);
+
+  const disconnect = () => {
+    socket.current?.close();
+    socket.current = null;
+    setStatus('offline');
+  };
+
+  const connectToServer = (name: string, color: string, latLng: LatLng) => {
+    console.log({ name, color, latLng });
+  };
 
   const connect = useCallback(() => {
     const ws = new WebSocket(url);
 
     ws.addEventListener('open', () => {
-      setSocket(ws);
+      socket.current = ws;
       setStatus('connected');
     });
 
     ws.addEventListener('close', () => {
-      setSocket(null);
+      socket.current = null;
       setStatus('disconnected');
     });
 
@@ -107,7 +128,7 @@ export const WebSocketProvider = ({ children, url }: Props) => {
       throw new Error('Socket not connected (status)');
 
     const jsonMessage = JSON.stringify(message);
-    socket.send(jsonMessage);
+    socket.current?.send(jsonMessage);
   };
 
   return (
@@ -115,6 +136,10 @@ export const WebSocketProvider = ({ children, url }: Props) => {
       value={{
         status: status,
         send: send,
+        connectToServer: connectToServer,
+        disconnect: disconnect,
+        socketId: socketId,
+        //TODO: subscribeToMessages: ???
       }}
     >
       {children}
