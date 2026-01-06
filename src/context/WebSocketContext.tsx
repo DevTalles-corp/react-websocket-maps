@@ -48,6 +48,7 @@ interface WebSocketContextState {
 // eslint-disable-next-line react-refresh/only-export-components
 export const WebSocketContext = createContext({} as WebSocketContextState);
 const messageListenersRef = new Set<SocketMessageListener>();
+let connecting = false;
 
 interface Props {
   children: ReactNode;
@@ -73,10 +74,15 @@ export const WebSocketProvider = ({ children, url }: Props) => {
   };
 
   const connect = useCallback(() => {
+    if (connecting) return;
+    connecting = true;
+
+    setStatus('connecting');
     const ws = new WebSocket(url);
     shouldReconnectRef.current = true;
 
     ws.addEventListener('open', () => {
+      connecting = false;
       socket.current = ws;
       setStatus('connected');
     });
@@ -108,7 +114,7 @@ export const WebSocketProvider = ({ children, url }: Props) => {
   }, [url]);
 
   const connectToServer = (name: string, color: string, latLng: LatLng) => {
-    console.log({ name, color, latLng });
+    if (status === 'connecting' || status === 'connected') return;
     Cookies.set('name', name);
     Cookies.set('color', color);
     Cookies.set('coords', JSON.stringify(latLng));

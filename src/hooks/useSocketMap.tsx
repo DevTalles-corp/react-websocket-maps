@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import {
   WebSocketContext,
@@ -9,6 +9,8 @@ import type { Client } from '../types';
 
 mapboxgl.accessToken =
   'pk.eyJ1Ijoia2xlcml0aCIsImEiOiJjbWpvaWI1dGoydWVjM2NxMXl5dGJvYXk4In0.3OkcaQyQoPmayBi7uCM7Xw';
+
+const clientMakers = new Map<string, mapboxgl.Marker>();
 
 export const useSocketMap = () => {
   const { status, connectToServer, subscribeToMessages } =
@@ -43,20 +45,41 @@ export const useSocketMap = () => {
     });
   }, []);
 
-  const handleResponse = (response: SocketResponse) => {
-    const { type, payload } = response;
-    console.log({ type, payload });
+  const createMaker = useCallback(
+    (client: Client, draggable: boolean = false) => {
+      if (!map.current) return;
+      if (clientMakers.has(client.clientId)) return;
 
-    switch (type) {
-      case 'WELCOME':
-        setMe(payload);
-        break;
-    }
-  };
+      const maker = new mapboxgl.Marker({
+        color: client.color || 'gray',
+        // draggable: draggable
+      })
+        .setLngLat([client.coords.lng, client.coords.lat])
+        .setDraggable(draggable)
+        .setPopup(new mapboxgl.Popup().setHTML(`<h3>${client.name}</h3>`))
+        .addTo(map.current);
+    },
+    []
+  );
+
+  const handleResponse = useCallback(
+    (response: SocketResponse) => {
+      const { type, payload } = response;
+      console.log({ type, payload });
+
+      switch (type) {
+        case 'WELCOME':
+          setMe(payload);
+          createMaker(payload, true);
+          break;
+      }
+    },
+    [createMaker]
+  );
 
   useEffect(() => {
     return subscribeToMessages(handleResponse);
-  }, [subscribeToMessages]);
+  }, [subscribeToMessages, handleResponse]);
 
   return {
     map,
