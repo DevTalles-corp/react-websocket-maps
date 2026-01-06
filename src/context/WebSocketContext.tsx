@@ -59,15 +59,22 @@ export const WebSocketProvider = ({ children, url }: Props) => {
   const [socketId, setSocketId] = useState<string | null>(null);
 
   const socket = useRef<WebSocket | null>(null);
+  const shouldReconnectRef = useRef(true);
+
+  useEffect(() => {
+    console.log({ status });
+  }, [status]);
 
   const disconnect = () => {
     socket.current?.close();
     socket.current = null;
+    shouldReconnectRef.current = false;
     setStatus('offline');
   };
 
   const connect = useCallback(() => {
     const ws = new WebSocket(url);
+    shouldReconnectRef.current = true;
 
     ws.addEventListener('open', () => {
       socket.current = ws;
@@ -84,9 +91,17 @@ export const WebSocketProvider = ({ children, url }: Props) => {
     });
 
     ws.addEventListener('message', (event) => {
-      const message = JSON.parse(event.data);
-      console.log({ message });
-      // TODO: aquí tenemos que emitir los mensajes
+      try {
+        const message = JSON.parse(event.data);
+        if (message.type === 'WELCOME') {
+          setSocketId(message.payload.clientId);
+        }
+
+        // TODO: aquí tenemos que emitir los mensajes
+        messageListenersRef.forEach((listener) => listener(message));
+      } catch (error) {
+        console.error('Invalid socket message', error);
+      }
     });
 
     return ws;
@@ -120,6 +135,8 @@ export const WebSocketProvider = ({ children, url }: Props) => {
 
   // Función básica de re-conexión
   useEffect(() => {
+    if (!shouldReconnectRef.current) return;
+
     let interval: ReturnType<typeof setInterval>;
     if (status === 'disconnected') {
       interval = setInterval(() => {
