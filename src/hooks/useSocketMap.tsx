@@ -13,7 +13,7 @@ mapboxgl.accessToken =
 const clientMakers = new Map<string, mapboxgl.Marker>();
 
 export const useSocketMap = () => {
-  const { status, connectToServer, subscribeToMessages } =
+  const { status, connectToServer, subscribeToMessages, send } =
     use(WebSocketContext);
 
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -50,17 +50,45 @@ export const useSocketMap = () => {
       if (!map.current) return;
       if (clientMakers.has(client.clientId)) return;
 
-      const maker = new mapboxgl.Marker({
+      const marker = new mapboxgl.Marker({
         color: client.color || 'gray',
         // draggable: draggable
       })
         .setLngLat([client.coords.lng, client.coords.lat])
         .setDraggable(draggable)
         .setPopup(new mapboxgl.Popup().setHTML(`<h3>${client.name}</h3>`))
-        .addTo(map.current);
+        .addTo(map.current)
+        .on('drag', (event) => {
+          Cookies.set('coords', JSON.stringify(event.target.getLngLat()));
+          send({
+            type: 'CLIENT_MOVE',
+            payload: {
+              clientId: client.clientId,
+              coords: event.target.getLngLat(),
+            },
+          });
+        });
+
+      clientMakers.set(client.clientId, marker);
+      return marker;
     },
-    []
+    [send]
   );
+
+  const removeMarker = (clientId: string) => {
+    if (!clientMakers.has(clientId)) return;
+    const marker = clientMakers.get(clientId);
+    if (!marker) return;
+    marker.remove();
+  };
+
+  const moveMarker = (client: Client) => {
+    if (!clientMakers.has(client.clientId)) return;
+    const marker = clientMakers.get(client.clientId);
+    if (!marker) return;
+
+    marker.setLngLat([client.coords.lng, client.coords.lat]);
+  };
 
   const handleResponse = useCallback(
     (response: SocketResponse) => {
@@ -71,6 +99,24 @@ export const useSocketMap = () => {
         case 'WELCOME':
           setMe(payload);
           createMaker(payload, true);
+          break;
+
+        case 'CLIENT_JOINED':
+          createMaker(payload);
+          break;
+
+        case 'CLIENT_MOVED':
+          moveMarker(payload);
+
+          break;
+
+        case 'CLIENT_LEFT':
+          removeMarker(payload.clientId);
+
+          break;
+
+        case 'CLIENTS_STATE':
+          payload.forEach((client) => createMaker(client, false));
           break;
       }
     },

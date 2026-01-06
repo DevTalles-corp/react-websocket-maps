@@ -159,9 +159,7 @@ export const WebSocketProvider = ({ children, url }: Props) => {
   }, [status, connect]);
 
   const send = (message: SocketMessage) => {
-    if (!socket) throw new Error('Socket not connected');
-    if (status !== 'connected')
-      throw new Error('Socket not connected (status)');
+    if (!socket.current) throw new Error('Socket not connected');
 
     const jsonMessage = JSON.stringify(message);
     socket.current?.send(jsonMessage);
