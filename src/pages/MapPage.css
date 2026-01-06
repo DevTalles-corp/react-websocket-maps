@@ -12,6 +12,9 @@
   background-color: rgba(0, 0, 0, 0.5);
   padding: 10px;
   border-radius: 5px;
+}
+
+.user-info p {
   color: white;
 }
 
@@ -30,7 +33,6 @@ p {
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0.2px;
-  color: black;
 }
 
 .mapboxgl-popup-close-button {

@@ -1,10 +1,11 @@
-import { use, useEffect, useRef } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import {
   WebSocketContext,
   type SocketResponse,
 } from '../context/WebSocketContext';
 import Cookies from 'js-cookie';
+import type { Client } from '../types';
 
 mapboxgl.accessToken =
   'pk.eyJ1Ijoia2xlcml0aCIsImEiOiJjbWpvaWI1dGoydWVjM2NxMXl5dGJvYXk4In0.3OkcaQyQoPmayBi7uCM7Xw';
@@ -15,6 +16,7 @@ export const useSocketMap = () => {
 
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map>(null);
+  const [me, setMe] = useState<Client | null>(null);
 
   useEffect(() => {
     const name = Cookies.get('name');
@@ -47,7 +49,7 @@ export const useSocketMap = () => {
 
     switch (type) {
       case 'WELCOME':
-        console.log('Welcome Message');
+        setMe(payload);
         break;
     }
   };
@@ -58,6 +60,7 @@ export const useSocketMap = () => {
 
   return {
     map,
+    me,
     mapContainer,
     connectToServer,
   };
