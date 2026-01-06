@@ -1,13 +1,17 @@
 import { use, useEffect, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
-import { WebSocketContext } from '../context/WebSocketContext';
+import {
+  WebSocketContext,
+  type SocketResponse,
+} from '../context/WebSocketContext';
 import Cookies from 'js-cookie';
 
 mapboxgl.accessToken =
   'pk.eyJ1Ijoia2xlcml0aCIsImEiOiJjbWpvaWI1dGoydWVjM2NxMXl5dGJvYXk4In0.3OkcaQyQoPmayBi7uCM7Xw';
 
 export const useSocketMap = () => {
-  const { status, connectToServer } = use(WebSocketContext);
+  const { status, connectToServer, subscribeToMessages } =
+    use(WebSocketContext);
 
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map>(null);
@@ -36,6 +40,21 @@ export const useSocketMap = () => {
       attributionControl: false,
     });
   }, []);
+
+  const handleResponse = (response: SocketResponse) => {
+    const { type, payload } = response;
+    console.log({ type, payload });
+
+    switch (type) {
+      case 'WELCOME':
+        console.log('Welcome Message');
+        break;
+    }
+  };
+
+  useEffect(() => {
+    return subscribeToMessages(handleResponse);
+  }, [subscribeToMessages]);
 
   return {
     map,
